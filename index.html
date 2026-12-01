@@ -567,7 +567,7 @@
 
   <script>
     // =========================================================================
-    // 0. DYNAMIC PWA ICON (512x512 CANVAS) & BLOB MANIFEST GENERATOR
+    // 1. PWA ICON & WEB MANIFEST GENERATOR (512x512 MOEX Home Screen Icon)
     // =========================================================================
     function initPwaIconAndManifest() {
       try {
@@ -577,218 +577,278 @@
         const ctx = canvas.getContext('2d');
         if (!ctx) return;
 
-        // Yellow #FFDD2D background
-        ctx.fillStyle = '#FFDD2D';
+        // Soft lavender-gray background
+        ctx.fillStyle = '#F3F4F8';
         ctx.fillRect(0, 0, 512, 512);
 
-        // Bold #141414 neo-brutalist inner frame
-        ctx.strokeStyle = '#141414';
-        ctx.lineWidth = 22;
-        ctx.strokeRect(22, 22, 468, 468);
+        // Tilted yellow sticker card with hard shadow
+        ctx.save();
+        ctx.translate(256, 256);
+        ctx.rotate((-3 * Math.PI) / 180);
 
-        // Subtle grid accent lines
-        ctx.strokeStyle = 'rgba(20, 20, 20, 0.12)';
-        ctx.lineWidth = 4;
-        ctx.beginPath();
-        ctx.moveTo(64, 340);
-        ctx.lineTo(448, 340);
+        // Hard shadow
+        ctx.fillStyle = '#141414';
+        roundRect(ctx, -184, -138, 368, 292, 48);
+        ctx.fill();
+
+        // Main yellow badge
+        ctx.fillStyle = '#FFDD2D';
+        ctx.strokeStyle = '#141414';
+        ctx.lineWidth = 14;
+        roundRect(ctx, -184, -152, 368, 292, 48);
+        ctx.fill();
         ctx.stroke();
 
-        // Bold MOEX typography
+        // MOEX text
         ctx.fillStyle = '#141414';
-        ctx.font = '900 124px Inter, -apple-system, BlinkMacSystemFont, sans-serif';
+        ctx.font = '900 94px "Unbounded", "Inter", sans-serif';
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
-        ctx.fillText('MOEX', 256, 210);
+        ctx.fillText('MOEX', 0, 4);
+        ctx.restore();
 
-        // Graphic bullish market pulse line underneath
-        ctx.strokeStyle = '#141414';
-        ctx.lineWidth = 18;
-        ctx.lineCap = 'round';
-        ctx.lineJoin = 'round';
-        ctx.beginPath();
-        ctx.moveTo(86, 392);
-        ctx.lineTo(174, 358);
-        ctx.lineTo(240, 384);
-        ctx.lineTo(324, 314);
-        ctx.lineTo(372, 332);
-        ctx.lineTo(426, 282);
-        ctx.stroke();
-
-        // End node dot
-        ctx.fillStyle = '#109A58';
-        ctx.beginPath();
-        ctx.arc(426, 282, 16, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.lineWidth = 6;
-        ctx.stroke();
-
-        const iconDataUrl = canvas.toDataURL('image/png');
-        const appleIcon = document.getElementById('apple-touch-icon-link');
-        const favIcon = document.getElementById('favicon-link');
-        if (appleIcon) appleIcon.href = iconDataUrl;
-        if (favIcon) favIcon.href = iconDataUrl;
+        const pngDataUrl = canvas.toDataURL('image/png');
+        const appleLink = document.getElementById('apple-touch-icon-link');
+        const favLink = document.getElementById('favicon-link');
+        if (appleLink) appleLink.href = pngDataUrl;
+        if (favLink) favLink.href = pngDataUrl;
 
         const manifestObj = {
-          name: 'Аналитика MOEX',
-          short_name: 'MOEX',
-          description: 'Российские акции, AI-советчик и Академия инвестора',
+          name: 'Аналитика MOEX — Акции и AI-советчик',
+          short_name: 'Аналитика MOEX',
           start_url: './',
           display: 'standalone',
-          orientation: 'portrait',
           background_color: '#F3F4F8',
           theme_color: '#F3F4F8',
-          icons: [
-            {
-              src: iconDataUrl,
-              sizes: '512x512',
-              type: 'image/png',
-              purpose: 'any maskable'
-            }
-          ]
+          icons: [{ src: pngDataUrl, sizes: '512x512', type: 'image/png' }]
         };
-
         const blob = new Blob([JSON.stringify(manifestObj)], { type: 'application/manifest+json' });
-        const manifestUrl = URL.createObjectURL(blob);
         const manifestLink = document.getElementById('manifest-link');
-        if (manifestLink) manifestLink.href = manifestUrl;
-      } catch (e) {
-        console.warn('PWA icon/manifest generation skipped:', e);
-      }
+        if (manifestLink) manifestLink.href = URL.createObjectURL(blob);
+      } catch (e) {}
+    }
+
+    function roundRect(ctx, x, y, width, height, radius) {
+      ctx.beginPath();
+      ctx.moveTo(x + radius, y);
+      ctx.lineTo(x + width - radius, y);
+      ctx.quadraticCurveTo(x + width, y, x + width, y + radius);
+      ctx.lineTo(x + width, y + height - radius);
+      ctx.quadraticCurveTo(x + width, y + height, x + width - radius, y + height);
+      ctx.lineTo(x + radius, y + height);
+      ctx.quadraticCurveTo(x, y + height, x, y + height - radius);
+      ctx.lineTo(x, y + radius);
+      ctx.quadraticCurveTo(x, y, x + radius, y);
+      ctx.closePath();
     }
 
     // =========================================================================
-    // 1. 20 RUSSIAN BLUE-CHIP STOCKS METADATA & EXACT MOEX TICKERS
+    // 2. REFERENCE DATA FOR 20 RUSSIAN BLUE CHIPS & ACADEMY CONSTANTS
     // =========================================================================
     const TARGET_TICKERS = [
       'ROSN', 'LKOH', 'SBER', 'GAZP', 'YDEX',
-      'T', 'OZON', 'NVTK', 'GMKN', 'PLZL',
-      'TATN', 'MGNT', 'NLMK', 'CHMF', 'MOEX',
-      'MTSS', 'AFLT', 'PHOR', 'RUAL', 'PIKK'
+      'T', 'NVTK', 'GMKN', 'PLZL', 'TATN',
+      'SNGS', 'OZON', 'CHMF', 'NLMK', 'MGNT',
+      'VTBR', 'MOEX', 'AFLT', 'RUAL', 'PIKK'
     ];
 
-    // Pastel / vibrant avatar square backgrounds with high-contrast monograms (matching screenshot)
     const STOCK_META = {
-      ROSN: { name: 'Роснефть', sector: 'Нефть и газ', capBln: 5490, divYield: '10,2%', pe: 4.3, refPrice: 430.00, prevPrice: 427.99, decimals: 2, bg: '#F4A3B4', mono: 'RO' },
-      LKOH: { name: 'Лукойл', sector: 'Нефть и газ', capBln: 4020, divYield: '13,4%', pe: 4.8, refPrice: 5800.0, prevPrice: 5861.5, decimals: 1, bg: '#9CE5C0', mono: 'LK' },
-      SBER: { name: 'Сбербанк', sector: 'Финансы', capBln: 6450, divYield: '11,8%', pe: 4.1, refPrice: 286.40, prevPrice: 284.10, decimals: 2, bg: '#9BE5AA', mono: 'SB' },
-      GAZP: { name: 'Газпром', sector: 'Нефть и газ', capBln: 3140, divYield: '0,0%', pe: 3.9, refPrice: 132.80, prevPrice: 133.50, decimals: 2, bg: '#9AD0F5', mono: 'GZ' },
-      YDEX: { name: 'Яндекс', sector: 'IT и Технологии', capBln: 1580, divYield: '2,1%', pe: 14.5, refPrice: 4120.0, prevPrice: 4075.0, decimals: 1, bg: '#FDBA9A', mono: 'YD' },
-      T:    { name: 'Т-Технологии', sector: 'Финансы', capBln: 748, divYield: '4,5%', pe: 6.2, refPrice: 2790.0, prevPrice: 2765.0, decimals: 1, bg: '#FFDD2D', mono: 'Т' },
-      NVTK: { name: 'НОВАТЭК', sector: 'Нефть и газ', capBln: 3160, divYield: '7,9%', pe: 6.4, refPrice: 1042.0, prevPrice: 1036.0, decimals: 1, bg: '#A5E4F7', mono: 'NV' },
-      PLZL: { name: 'Полюс Золото', sector: 'Золотодобыча', capBln: 1990, divYield: '8,4%', pe: 7.1, refPrice: 14650.0, prevPrice: 14510.0, decimals: 1, bg: '#FDE08D', mono: 'PL' },
-      GMKN: { name: 'Норникель', sector: 'Металлургия', capBln: 1810, divYield: '5,8%', pe: 8.3, refPrice: 118.40, prevPrice: 119.10, decimals: 2, bg: '#B4D4FA', mono: 'GM' },
-      TATN: { name: 'Татнефть', sector: 'Нефть и газ', capBln: 1545, divYield: '12,6%', pe: 5.0, refPrice: 664.20, prevPrice: 660.00, decimals: 2, bg: '#A7E8BD', mono: 'TN' },
-      OZON: { name: 'Ozon Holdings', sector: 'IT и Ритейл', capBln: 752, divYield: '0,0%', pe: 18.2, refPrice: 3480.0, prevPrice: 3450.0, decimals: 1, bg: '#A8C7FA', mono: 'OZ' },
-      PHOR: { name: 'ФосАгро', sector: 'Химия и удобрения', capBln: 815, divYield: '9,5%', pe: 7.4, refPrice: 6290.0, prevPrice: 6320.0, decimals: 1, bg: '#B7E4C7', mono: 'PH' },
-      CHMF: { name: 'Северсталь', sector: 'Металлургия', capBln: 1030, divYield: '11,2%', pe: 5.6, refPrice: 1230.0, prevPrice: 1218.0, decimals: 1, bg: '#C3DDFD', mono: 'CH' },
-      NLMK: { name: 'НЛМК', sector: 'Металлургия', capBln: 860, divYield: '10,4%', pe: 5.3, refPrice: 143.60, prevPrice: 144.80, decimals: 2, bg: '#CBD5E1', mono: 'NL' },
-      MGNT: { name: 'Магнит', sector: 'Ритейл', capBln: 498, divYield: '8,1%', pe: 7.8, refPrice: 4890.0, prevPrice: 4925.0, decimals: 1, bg: '#FCA5A5', mono: 'MG' },
-      RUAL: { name: 'РУСАЛ', sector: 'Металлургия', capBln: 525, divYield: '3,4%', pe: 6.4, refPrice: 34.60, prevPrice: 34.15, decimals: 2, bg: '#BAE6FD', mono: 'RU' },
-      PIKK: { name: 'ПИК СЗ', sector: 'Недвижимость', capBln: 412, divYield: '0,0%', pe: 5.1, refPrice: 624.50, prevPrice: 631.00, decimals: 2, bg: '#FDBA74', mono: 'PK' },
-      MTSS: { name: 'МТС', sector: 'Телеком', capBln: 435, divYield: '14,8%', pe: 6.9, refPrice: 217.50, prevPrice: 218.90, decimals: 2, bg: '#FDA4AF', mono: 'MT' },
-      MOEX: { name: 'МосБиржа', sector: 'Финансы', capBln: 465, divYield: '9,1%', pe: 6.5, refPrice: 204.30, prevPrice: 201.80, decimals: 2, bg: '#FCD34D', mono: 'MX' },
-      AFLT: { name: 'Аэрофлот', sector: 'Транспорт', capBln: 238, divYield: '4,2%', pe: 5.4, refPrice: 59.80, prevPrice: 59.10, decimals: 2, bg: '#C7D2FE', mono: 'AF' }
+      ROSN: { name: 'Роснефть', mono: 'RO', bg: '#F4A3B4', sector: 'Нефть и газ', capBln: 4558, divYield: '9,8%', pe: 4.3, refPrice: 430.00, prevPrice: 427.99, decimals: 2 },
+      LKOH: { name: 'Лукойл', mono: 'LK', bg: '#9CE5C4', sector: 'Нефть и газ', capBln: 4018, divYield: '13,2%', pe: 4.8, refPrice: 5800.0, prevPrice: 5861.5, decimals: 1 },
+      SBER: { name: 'Сбербанк', mono: 'SB', bg: '#9BE3A8', sector: 'Финансы', capBln: 6180, divYield: '11,6%', pe: 4.1, refPrice: 286.40, prevPrice: 283.10, decimals: 2 },
+      GAZP: { name: 'Газпром', mono: 'GZ', bg: '#A5D3FF', sector: 'Нефть и газ', capBln: 3020, divYield: '0,0%', pe: 3.9, refPrice: 127.85, prevPrice: 129.10, decimals: 2 },
+      YDEX: { name: 'Яндекс', mono: 'YD', bg: '#FFE066', sector: 'IT и Технологии', capBln: 1490, divYield: '2,1%', pe: 14.5, refPrice: 3945.0, prevPrice: 3890.0, decimals: 1 },
+      T:    { name: 'Т-Технологии', mono: 'T',  bg: '#FFDD2D', sector: 'Финансы', capBln: 825,  divYield: '4,2%', pe: 6.4, refPrice: 3080.0, prevPrice: 3045.0, decimals: 1 },
+      NVTK: { name: 'НОВАТЭК', mono: 'NV', bg: '#93D5FF', sector: 'Нефть и газ', capBln: 3110, divYield: '7,4%', pe: 6.8, refPrice: 1024.0, prevPrice: 1031.2, decimals: 1 },
+      GMKN: { name: 'Норникель', mono: 'GM', bg: '#B4C8FF', sector: 'Металлургия', capBln: 1840, divYield: '5,1%', pe: 7.9, refPrice: 118.60, prevPrice: 117.40, decimals: 2 },
+      PLZL: { name: 'Полюс', mono: 'PL', bg: '#FDE073', sector: 'Золотодобыча', capBln: 1960, divYield: '8,5%', pe: 7.2, refPrice: 14420.0, prevPrice: 14210.0, decimals: 1 },
+      TATN: { name: 'Татнефть', mono: 'TN', bg: '#9BE5B4', sector: 'Нефть и газ', capBln: 1410, divYield: '12,4%', pe: 5.1, refPrice: 612.50, prevPrice: 608.00, decimals: 2 },
+      SNGS: { name: 'Сургутнефтегаз', mono: 'SG', bg: '#C6F0B4', sector: 'Нефть и газ', capBln: 940, divYield: '3,4%', pe: 2.8, refPrice: 24.35, prevPrice: 24.60, decimals: 2 },
+      OZON: { name: 'Ozon', mono: 'OZ', bg: '#A4C8FF', sector: 'E-commerce', capBln: 790, divYield: '0,0%', pe: 18.2, refPrice: 3640.0, prevPrice: 3585.0, decimals: 1 },
+      CHMF: { name: 'Северсталь', mono: 'CH', bg: '#B8D4F8', sector: 'Металлургия', capBln: 1040, divYield: '10,9%', pe: 6.1, refPrice: 1242.0, prevPrice: 1255.0, decimals: 1 },
+      NLMK: { name: 'НЛМК', mono: 'NL', bg: '#C3DAFF', sector: 'Металлургия', capBln: 845, divYield: '11,2%', pe: 5.8, refPrice: 141.20, prevPrice: 142.30, decimals: 2 },
+      MGNT: { name: 'Магнит', mono: 'MG', bg: '#FFA8B4', sector: 'Ритейл', capBln: 495, divYield: '8,9%', pe: 7.5, refPrice: 4860.0, prevPrice: 4820.0, decimals: 1 },
+      VTBR: { name: 'Банк ВТБ', mono: 'VT', bg: '#9EC5FF', sector: 'Финансы', capBln: 460, divYield: '0,0%', pe: 2.4, refPrice: 85.40, prevPrice: 86.10, decimals: 2 },
+      MOEX: { name: 'Московская биржа', mono: 'MX', bg: '#FFB3BA', sector: 'Финансы', capBln: 452, divYield: '8,7%', pe: 6.9, refPrice: 198.50, prevPrice: 196.20, decimals: 2 },
+      AFLT: { name: 'Аэрофлот', mono: 'AF', bg: '#B6D9FF', sector: 'Транспорт', capBln: 235, divYield: '0,0%', pe: 5.4, refPrice: 59.10, prevPrice: 58.40, decimals: 2 },
+      RUAL: { name: 'РУСАЛ', mono: 'RU', bg: '#F7B2B7', sector: 'Металлургия', capBln: 520, divYield: '0,0%', pe: 6.7, refPrice: 34.25, prevPrice: 34.60, decimals: 2 },
+      PIKK: { name: 'ПИК', mono: 'PK', bg: '#FFC699', sector: 'Девелопмент', capBln: 365, divYield: '0,0%', pe: 5.2, refPrice: 552.0, prevPrice: 561.0, decimals: 1 }
     };
 
-    const RANKS = [
-      { minXp: 0, name: 'Новичок биржи', icon: '🎓', level: 1 },
-      { minXp: 200, name: 'Частный инвестор', icon: '📈', level: 2 },
-      { minXp: 500, name: 'Трейдер MOEX', icon: '⚡', level: 3 },
-      { minXp: 1000, name: 'Акула Мосбиржи', icon: '🦈', level: 4 }
-    ];
-
     const DAILY_PLAN = [
-      { day: 1, coins: 150, xp: 25, label: '+150 ₽Б', icon: '🪙' },
-      { day: 2, coins: 200, xp: 35, label: '+200 ₽Б', icon: '💰' },
-      { day: 3, coins: 300, xp: 45, label: '+300 ₽Б', icon: '💎' },
-      { day: 4, coins: 400, xp: 55, label: '+400 ₽Б', icon: '🚀' },
-      { day: 5, coins: 500, xp: 70, label: '+500 ₽Б', icon: '🔥' },
-      { day: 6, coins: 650, xp: 90, label: '+650 ₽Б', icon: '👑' },
-      { day: 7, coins: 1000, xp: 150, label: 'Сундук', icon: '🏆' }
+      { day: 1, coins: 150, xp: 30, icon: '🪙', label: '+150 ₽Б' },
+      { day: 2, coins: 200, xp: 40, icon: '💰', label: '+200 ₽Б' },
+      { day: 3, coins: 250, xp: 50, icon: '📈', label: '+250 ₽Б' },
+      { day: 4, coins: 300, xp: 60, icon: '💎', label: '+300 ₽Б' },
+      { day: 5, coins: 400, xp: 80, icon: '🚀', label: '+400 ₽Б' },
+      { day: 6, coins: 500, xp: 100, icon: '🔥', label: '+500 ₽Б' },
+      { day: 7, coins: 1000, xp: 200, icon: '👑', label: '+1000 ₽Б' }
+    ];
+
+    const RANKS = [
+      { level: 1, name: 'Новичок биржи', minXp: 0, icon: '🎓' },
+      { level: 2, name: 'Частный инвестор', minXp: 200, icon: '📊' },
+      { level: 3, name: 'Трейдер MOEX', minXp: 500, icon: '⚡' },
+      { level: 4, name: 'Акула фондового рынка', minXp: 1000, icon: '🦈' }
     ];
 
     // =========================================================================
-    // 2. APPLICATION STATE & LOCALSTORAGE
+    // 3. APPLICATION STATE & STORAGE PERSISTENCE
     // =========================================================================
-    let state = {
+    const STORAGE_KEY = 'moex_analytics_neo_v1';
+
+    const state = {
       stocks: [],
-      activeTab: 'market',
-      marketFilter: 'cap',
-      advisorMode: 'simple', // 'simple' ('Просто') | 'pro' ('Профи')
-      selectedTicker: null,
-      detailTimeframe: '1D',
       isLiveMoex: false,
       isSessionOpen: false,
-      moexUpdateTime: '--:--:--',
+      moexUpdateTime: '',
       countdown: 60,
-      candleCache: {},
+      advisorMode: 'simple', // 'simple' | 'pro'
+      marketFilter: 'cap',   // 'cap' | 'gainers' | 'losers' | 'volume' | 'dividends' | 'buy'
+      activeTab: 'market',   // 'market' | 'favorites' | 'portfolio' | 'basics'
       activeMiniGame: 'candles',
+      selectedTicker: null,
+      detailTimeframe: '1D',
+      candleCache: {},
       user: {
-        coins: 1000,
+        coins: 1000.00,
         xp: 0,
         streak: 1,
         lastClaimDate: null,
         dailyQuizAnswer: null,
-        favorites: ['LKOH', 'SBER', 'YDEX'],
-        completedGames: { candles: false, quiz: false, portfolio: false },
+        favorites: ['LKOH', 'SBER'],
         portfolio: {
           SBER: { qty: 2, avgPrice: 286.40 }
         },
         tradeHistory: [
-          { time: 'Стартовый бонус', ticker: 'SBER', side: 'BUY', qty: 2, price: 286.40 }
-        ]
+          { time: 'Старт', ticker: 'SBER', side: 'BUY', qty: 2, price: 286.40 }
+        ],
+        completedGames: {
+          candles: false,
+          quiz: false,
+          portfolio: false
+        }
       }
     };
 
     function loadUserState() {
       try {
-        const raw = localStorage.getItem('moex_neobrutal_state_v1');
+        const raw = localStorage.getItem(STORAGE_KEY);
         if (raw) {
-          const saved = JSON.parse(raw);
-          state.user = { ...state.user, ...saved };
+          const parsed = JSON.parse(raw);
+          state.user = {
+            ...state.user,
+            ...parsed,
+            completedGames: { ...state.user.completedGames, ...(parsed.completedGames || {}) }
+          };
         }
-      } catch (e) {
-        console.warn('localStorage недоступен:', e);
-      }
+      } catch (e) {}
     }
 
     function saveUserState() {
       try {
-        localStorage.setItem('moex_neobrutal_state_v1', JSON.stringify(state.user));
-      } catch (e) {
-        console.warn('Ошибка сохранения:', e);
-      }
-      updateNavigationIndicators();
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state.user));
+        updateNavigationIndicators();
+      } catch (e) {}
     }
 
-    // =========================================================================
-    // 3. RUSSIAN NUMBER FORMATTING (COMMA DECIMAL & SPACE THOUSANDS)
-    // =========================================================================
-    function formatQuote(val, decimals = 2) {
-      const d = typeof decimals === 'number' ? decimals : 2;
-      const fixed = Number(val).toFixed(d);
+    function formatQuote(num, decimals = 2) {
+      if (num === null || num === undefined || isNaN(num)) return '—';
+      const fixed = Number(num).toFixed(decimals);
       const [intPart, decPart] = fixed.split('.');
-      const spacedInt = intPart.replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
-      return decPart !== undefined ? `${spacedInt},${decPart}` : spacedInt;
+      const formattedInt = intPart.replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
+      return decPart !== undefined ? `${formattedInt},${decPart}` : formattedInt;
     }
 
     function formatPercent(pct) {
-      const sign = pct > 0 ? '+' : pct < 0 ? '-' : '';
-      const absStr = Math.abs(pct).toFixed(2).replace('.', ',');
-      return `${sign}${absStr}%`;
+      if (pct === null || pct === undefined || isNaN(pct)) return '0,00%';
+      const sign = pct > 0.005 ? '+' : '';
+      return `${sign}${Number(pct).toFixed(2).replace('.', ',')}%`;
     }
 
     function formatRubShort(val) {
-      if (!val || val <= 0) return 'По закрытию';
+      if (!val || isNaN(val)) return '—';
       if (val >= 1e9) return `${(val / 1e9).toFixed(1).replace('.', ',')} млрд ₽`;
       if (val >= 1e6) return `${Math.round(val / 1e6)} млн ₽`;
       return `${Math.round(val).toLocaleString('ru-RU')} ₽`;
     }
 
     // =========================================================================
-    // 4. MOEX ISS API INTEGRATION (SINGLE ATOMIC SNAPSHOT + CANDLES)
+    // 4. MOEX ISS API INTEGRATION (JSONP + DIRECT FETCH + CORS PROXY FALLBACKS)
     // =========================================================================
+    function fetchJsonpMoex(baseUrl, timeoutMs = 6000) {
+      return new Promise((resolve, reject) => {
+        const cbName = 'moex_cb_' + Date.now() + '_' + Math.floor(Math.random() * 10000);
+        const script = document.createElement('script');
+        const sep = baseUrl.includes('?') ? '&' : '?';
+        script.src = `${baseUrl}${sep}callback=${cbName}&_=${Date.now()}`;
+        script.async = true;
+
+        const timer = setTimeout(() => {
+          cleanup();
+          reject(new Error('JSONP timeout'));
+        }, timeoutMs);
+
+        function cleanup() {
+          clearTimeout(timer);
+          if (script.parentNode) script.parentNode.removeChild(script);
+          try { delete window[cbName]; } catch (e) { window[cbName] = undefined; }
+        }
+
+        window[cbName] = (data) => {
+          cleanup();
+          resolve(data);
+        };
+
+        script.onerror = () => {
+          cleanup();
+          reject(new Error('JSONP network error'));
+        };
+
+        document.head.appendChild(script);
+      });
+    }
+
+    async function fetchMoexPayloadWithFallbacks(targetUrl) {
+      // 1. Official MOEX ISS JSONP (bypasses Safari/Chrome CORS restrictions natively)
+      try {
+        const jsonpData = await fetchJsonpMoex(targetUrl, 5500);
+        if (jsonpData && jsonpData.securities && jsonpData.marketdata) return jsonpData;
+      } catch (e) {}
+
+      // 2. Direct fetch
+      try {
+        const ctrl = new AbortController();
+        const tid = setTimeout(() => ctrl.abort(), 5000);
+        const res = await fetch(targetUrl, { signal: ctrl.signal, cache: 'no-store' });
+        clearTimeout(tid);
+        if (res.ok) {
+          const data = await res.json();
+          if (data && data.securities && data.marketdata) return data;
+        }
+      } catch (e) {}
+
+      // 3. Public CORS gateways fallback (if mobile carrier/Safari blocks direct ISS)
+      const proxies = [
+        `https://api.allorigins.win/raw?url=${encodeURIComponent(targetUrl)}`,
+        `https://corsproxy.io/?${encodeURIComponent(targetUrl)}`
+      ];
+      for (const proxyUrl of proxies) {
+        try {
+          const ctrl = new AbortController();
+          const tid = setTimeout(() => ctrl.abort(), 6500);
+          const res = await fetch(proxyUrl, { signal: ctrl.signal, cache: 'no-store' });
+          clearTimeout(tid);
+          if (res.ok) {
+            const data = await res.json();
+            if (data && data.securities && data.marketdata) return data;
+          }
+        } catch (e) {}
+      }
+
+      throw new Error('Все каналы MOEX ISS недоступны');
+    }
+
     async function fetchMoexMarket() {
       const syncIcon = document.getElementById('banner-sync-icon');
       if (syncIcon) syncIcon.classList.add('animate-spin');
@@ -796,13 +856,7 @@
       const url = 'https://iss.moex.com/iss/engines/stock/markets/shares/boards/TQBR/securities.json?iss.meta=off&iss.only=securities,marketdata&securities.columns=SECID,SHORTNAME,PREVPRICE,LOTSIZE,DECIMALS&marketdata.columns=SECID,LAST,LCURRENTPRICE,MARKETPRICE,OPEN,HIGH,LOW,VALTODAY,LASTTOPREVPRICE,UPDATETIME';
 
       try {
-        const controller = new AbortController();
-        const tid = setTimeout(() => controller.abort(), 6000);
-        const res = await fetch(url, { signal: controller.signal });
-        clearTimeout(tid);
-
-        if (!res.ok) throw new Error('HTTP ' + res.status);
-        const json = await res.json();
+        const json = await fetchMoexPayloadWithFallbacks(url);
 
         const secCols = json.securities.columns;
         const secRows = json.securities.data;
@@ -1059,12 +1113,17 @@
       const url = `https://iss.moex.com/iss/engines/stock/markets/shares/boards/TQBR/securities/${ticker}/candles.json?iss.meta=off&from=${fromStr}&interval=${interval}`;
 
       try {
-        const ctrl = new AbortController();
-        const tid = setTimeout(() => ctrl.abort(), 4500);
-        const res = await fetch(url, { signal: ctrl.signal });
-        clearTimeout(tid);
-        if (!res.ok) throw new Error('HTTP');
-        const json = await res.json();
+        let json = null;
+        try {
+          json = await fetchJsonpMoex(url, 4500);
+        } catch (e) {
+          const ctrl = new AbortController();
+          const tid = setTimeout(() => ctrl.abort(), 4500);
+          const res = await fetch(url, { signal: ctrl.signal });
+          clearTimeout(tid);
+          if (res.ok) json = await res.json();
+        }
+        if (!json || !json.candles) throw new Error('No candles');
         const cols = json.candles.columns;
         const rows = json.candles.data;
         const idxClose = cols.indexOf('close');
