@@ -776,7 +776,7 @@
     // =========================================================================
     // 4. MOEX ISS API INTEGRATION (JSONP + DIRECT FETCH + CORS PROXY FALLBACKS)
     // =========================================================================
-    function fetchJsonpMoex(baseUrl, timeoutMs = 6000) {
+    function fetchJsonpMoex(baseUrl, timeoutMs = 8000) {
       return new Promise((resolve, reject) => {
         const cbName = 'moex_cb_' + Date.now() + '_' + Math.floor(Math.random() * 10000);
         const script = document.createElement('script');
@@ -812,20 +812,20 @@
     async function fetchMoexPayloadWithFallbacks(targetUrl) {
       const errors = [];
 
-      const tryJsonp = () => fetchJsonpMoex(targetUrl, 6000).then(data => {
-        if (data && data.securities && data.marketdata) return data;
+      const tryJsonp = () => fetchJsonpMoex(targetUrl, 8000).then(data => {
+        if (data && (data.securities || data.candles)) return data;
         throw new Error('JSONP empty');
       }).catch(e => { errors.push('JSONP:' + e.message); throw e; });
 
       const tryDirect = async () => {
         const ctrl = new AbortController();
-        const tid = setTimeout(() => ctrl.abort(), 5500);
+        const tid = setTimeout(() => ctrl.abort(), 8000);
         try {
           const res = await fetch(targetUrl, { signal: ctrl.signal, cache: 'no-store' });
           clearTimeout(tid);
           if (!res.ok) throw new Error('HTTP ' + res.status);
           const data = await res.json();
-          if (data && data.securities && data.marketdata) return data;
+          if (data && (data.securities || data.candles)) return data;
           throw new Error('Bad JSON');
         } catch (e) {
           clearTimeout(tid);
@@ -836,7 +836,7 @@
 
       const tryProxy = async (name, proxyUrl, unwrapAllOrigins = false) => {
         const ctrl = new AbortController();
-        const tid = setTimeout(() => ctrl.abort(), 7500);
+        const tid = setTimeout(() => ctrl.abort(), 16000);
         try {
           const res = await fetch(proxyUrl, { signal: ctrl.signal, cache: 'no-store' });
           clearTimeout(tid);
@@ -845,7 +845,7 @@
           if (unwrapAllOrigins && data && typeof data.contents === 'string') {
             data = JSON.parse(data.contents);
           }
-          if (data && data.securities && data.marketdata) return data;
+          if (data && (data.securities || data.candles)) return data;
           throw new Error('Bad payload');
         } catch (e) {
           clearTimeout(tid);
@@ -860,19 +860,19 @@
         tryProxy('AllOriginsRaw', `https://api.allorigins.win/raw?url=${encodeURIComponent(targetUrl)}`),
         tryProxy('AllOriginsGet', `https://api.allorigins.win/get?url=${encodeURIComponent(targetUrl)}`, true),
         tryProxy('CodeTabs', `https://api.codetabs.com/v1/proxy?quest=${encodeURIComponent(targetUrl)}`),
-        tryProxy('CorsProxy', `https://corsproxy.io/?url=${encodeURIComponent(targetUrl)}`)
+        tryProxy('CorsProxy', `https://corsproxy.io/?url=${encodeURIComponent(targetUrl)}`),
+        tryProxy('ThingProxy', `https://thingproxy.freeboard.io/fetch/${targetUrl}`)
       ];
 
       try {
         if (typeof Promise.any === 'function') {
           return await Promise.any(tasks);
         }
-        // Fallback if Promise.any is unavailable
         for (const t of tasks) {
           try { return await t; } catch (e) {}
         }
       } catch (e) {
-        throw new Error(errors.slice(0, 3).join(' | ') || 'Сеть недоступна');
+        throw new Error(errors.slice(0, 4).join(' | ') || 'Сеть недоступна');
       }
       throw new Error('Сеть недоступна');
     }
@@ -1143,16 +1143,7 @@
       const url = `https://iss.moex.com/iss/engines/stock/markets/shares/boards/TQBR/securities/${ticker}/candles.json?iss.meta=off&from=${fromStr}&interval=${interval}`;
 
       try {
-        let json = null;
-        try {
-          json = await fetchJsonpMoex(url, 4500);
-        } catch (e) {
-          const ctrl = new AbortController();
-          const tid = setTimeout(() => ctrl.abort(), 4500);
-          const res = await fetch(url, { signal: ctrl.signal });
-          clearTimeout(tid);
-          if (res.ok) json = await res.json();
-        }
+        const json = await fetchMoexPayloadWithFallbacks(url);
         if (!json || !json.candles) throw new Error('No candles');
         const cols = json.candles.columns;
         const rows = json.candles.data;
