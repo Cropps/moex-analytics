@@ -810,43 +810,71 @@
     }
 
     async function fetchMoexPayloadWithFallbacks(targetUrl) {
-      // 1. Official MOEX ISS JSONP (bypasses Safari/Chrome CORS restrictions natively)
-      try {
-        const jsonpData = await fetchJsonpMoex(targetUrl, 5500);
-        if (jsonpData && jsonpData.securities && jsonpData.marketdata) return jsonpData;
-      } catch (e) {}
+      const errors = [];
 
-      // 2. Direct fetch
-      try {
+      const tryJsonp = () => fetchJsonpMoex(targetUrl, 6000).then(data => {
+        if (data && data.securities && data.marketdata) return data;
+        throw new Error('JSONP empty');
+      }).catch(e => { errors.push('JSONP:' + e.message); throw e; });
+
+      const tryDirect = async () => {
         const ctrl = new AbortController();
-        const tid = setTimeout(() => ctrl.abort(), 5000);
-        const res = await fetch(targetUrl, { signal: ctrl.signal, cache: 'no-store' });
-        clearTimeout(tid);
-        if (res.ok) {
+        const tid = setTimeout(() => ctrl.abort(), 5500);
+        try {
+          const res = await fetch(targetUrl, { signal: ctrl.signal, cache: 'no-store' });
+          clearTimeout(tid);
+          if (!res.ok) throw new Error('HTTP ' + res.status);
           const data = await res.json();
           if (data && data.securities && data.marketdata) return data;
+          throw new Error('Bad JSON');
+        } catch (e) {
+          clearTimeout(tid);
+          errors.push('Direct:' + e.message);
+          throw e;
         }
-      } catch (e) {}
+      };
 
-      // 3. Public CORS gateways fallback (if mobile carrier/Safari blocks direct ISS)
-      const proxies = [
-        `https://api.allorigins.win/raw?url=${encodeURIComponent(targetUrl)}`,
-        `https://corsproxy.io/?${encodeURIComponent(targetUrl)}`
-      ];
-      for (const proxyUrl of proxies) {
+      const tryProxy = async (name, proxyUrl, unwrapAllOrigins = false) => {
+        const ctrl = new AbortController();
+        const tid = setTimeout(() => ctrl.abort(), 7500);
         try {
-          const ctrl = new AbortController();
-          const tid = setTimeout(() => ctrl.abort(), 6500);
           const res = await fetch(proxyUrl, { signal: ctrl.signal, cache: 'no-store' });
           clearTimeout(tid);
-          if (res.ok) {
-            const data = await res.json();
-            if (data && data.securities && data.marketdata) return data;
+          if (!res.ok) throw new Error('HTTP ' + res.status);
+          let data = await res.json();
+          if (unwrapAllOrigins && data && typeof data.contents === 'string') {
+            data = JSON.parse(data.contents);
           }
-        } catch (e) {}
-      }
+          if (data && data.securities && data.marketdata) return data;
+          throw new Error('Bad payload');
+        } catch (e) {
+          clearTimeout(tid);
+          errors.push(name + ':' + e.message);
+          throw e;
+        }
+      };
 
-      throw new Error('Все каналы MOEX ISS недоступны');
+      const tasks = [
+        tryJsonp(),
+        tryDirect(),
+        tryProxy('AllOriginsRaw', `https://api.allorigins.win/raw?url=${encodeURIComponent(targetUrl)}`),
+        tryProxy('AllOriginsGet', `https://api.allorigins.win/get?url=${encodeURIComponent(targetUrl)}`, true),
+        tryProxy('CodeTabs', `https://api.codetabs.com/v1/proxy?quest=${encodeURIComponent(targetUrl)}`),
+        tryProxy('CorsProxy', `https://corsproxy.io/?url=${encodeURIComponent(targetUrl)}`)
+      ];
+
+      try {
+        if (typeof Promise.any === 'function') {
+          return await Promise.any(tasks);
+        }
+        // Fallback if Promise.any is unavailable
+        for (const t of tasks) {
+          try { return await t; } catch (e) {}
+        }
+      } catch (e) {
+        throw new Error(errors.slice(0, 3).join(' | ') || 'Сеть недоступна');
+      }
+      throw new Error('Сеть недоступна');
     }
 
     async function fetchMoexMarket() {
@@ -962,6 +990,7 @@
         if (list.length >= 10) {
           state.stocks = list;
           state.isLiveMoex = true;
+          state.lastErrorReason = '';
           state.isSessionOpen = liveDeals > 0;
           state.moexUpdateTime = lastTimeStr || new Date().toLocaleTimeString('ru-RU');
         } else {
@@ -969,6 +998,7 @@
         }
       } catch (err) {
         state.isLiveMoex = false;
+        state.lastErrorReason = err && err.message ? err.message : 'Нет ответа от шлюзов';
         state.isSessionOpen = false;
         state.moexUpdateTime = new Date().toLocaleTimeString('ru-RU');
         state.stocks = TARGET_TICKERS.map(id => {
@@ -1185,7 +1215,8 @@
         }
         badgeText.textContent = 'ДЕМО';
         statusDot.className = 'w-2 h-2 rounded-full bg-[#141414]';
-        bannerText.innerHTML = `<strong>Демо-данные.</strong> Используются эталонные цены закрытия TQBR. В текущей песочнице прямой доступ к сети биржи ограничен; на хостинге (GitHub Pages / Netlify) приложение автоматически берёт живые котировки MOEX ISS (с задержкой 15 мин).`;
+        const diag = state.lastErrorReason ? `<br><span class="text-[11px] font-mono text-[#6B7280]">Диагностика сети: ${state.lastErrorReason}</span>` : '';
+        bannerText.innerHTML = `<strong>Демо-данные.</strong> Используются эталонные цены закрытия TQBR. Не удалось получить живой ответ от MOEX ISS (проверьте интернет или сертификаты Минцифры на iOS).${diag}`;
       }
     }
 
